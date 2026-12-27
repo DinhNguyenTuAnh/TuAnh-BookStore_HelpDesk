@@ -1,0 +1,12 @@
+# Maven build
+**/target/
+
+# VS Code local configuration
+.vscode/
+**/.vscode/
+
+# Java compiled files
+*.class
+
+# Native libraries
+*.dll
