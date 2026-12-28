@@ -1,72 +1,283 @@
 import javax.swing.*;
 import java.awt.*;
-import java.time.LocalTime;
-import java.time.format.DateTimeFormatter;
-import java.util.*;
-import java.util.List;
+
+import com.google.gson.*;
 
 public class TicketChatDialog extends JDialog {
-    private final String[] ticket;
-    private final String currentUser;
+
+    private final int ticketId;
+
+    private final JTextArea infoArea = new JTextArea();
+
     private final JTextArea chatArea = new JTextArea();
 
-    public TicketChatDialog(JFrame parent, String[] ticket, String currentUser) {
-        super(parent, "Chi tiết & Trao đổi - " + ticket[0], true);
-        this.ticket = ticket;
-        this.currentUser = currentUser;
+    private final JTextField txtMsg = new JTextField();
 
-        setSize(560, 480);
+    private final JButton btnSend = new JButton("Gửi");
+
+    
+    // ==================== CONSTRUCTOR ====================
+
+    public TicketChatDialog(
+            JFrame parent,
+            int ticketId,
+            String currentUser) {
+
+        super(
+                parent,
+                "Chi tiết & Trao đổi - Ticket #" + ticketId,
+                true
+        );
+
+        this.ticketId = ticketId;
+
+        setSize(620, 520);
         setLocationRelativeTo(parent);
+        setDefaultCloseOperation(DISPOSE_ON_CLOSE);
         setLayout(new BorderLayout(8, 8));
 
-        JTextArea info = new JTextArea(
-                "Mã Ticket: " + ticket[0] + "   |   Trạng thái: " + ticket[6] + "\n" +
-                "Danh mục: " + ticket[3] + "\n" +
-                "Tiêu đề: " + ticket[4] + "\n" +
-                "Mô tả: " + ticket[5] + "\n" +
-                "Kết quả giải quyết: " + (ticket[7].isEmpty() ? "(Chưa có)" : ticket[7])
+        // ==================== THONG TIN TICKET ====================
+
+        infoArea.setEditable(false);
+        infoArea.setLineWrap(true);
+        infoArea.setWrapStyleWord(true);
+        infoArea.setRows(8);
+
+        infoArea.setBackground(new Color(245, 247, 250));
+
+        infoArea.setBorder(
+                BorderFactory.createEmptyBorder(8, 10, 8, 10)
         );
-        info.setEditable(false);
-        info.setBackground(new Color(245, 247, 250));
-        info.setBorder(BorderFactory.createEmptyBorder(8, 10, 8, 10));
-        add(info, BorderLayout.NORTH);
+
+        add(new JScrollPane(infoArea), BorderLayout.NORTH);
+
+        // ==================== KHUNG CHAT ====================
 
         chatArea.setEditable(false);
         chatArea.setLineWrap(true);
         chatArea.setWrapStyleWord(true);
+
         add(new JScrollPane(chatArea), BorderLayout.CENTER);
 
-        JPanel inputPanel = new JPanel(new BorderLayout(6, 6));
-        JTextField txtMsg = new JTextField();
-        JButton btnSend = new JButton("Gửi");
-        inputPanel.setBorder(BorderFactory.createEmptyBorder(6, 8, 8, 8));
+        // ==================== NHAP TIN NHAN ====================
+
+        JPanel inputPanel = new JPanel(
+                new BorderLayout(6, 6)
+        );
+
+        JButton btnRefresh = new JButton("Làm mới");
+
+        JPanel buttons = new JPanel(
+                new FlowLayout(FlowLayout.RIGHT, 4, 0)
+        );
+
+        buttons.add(btnRefresh);
+        buttons.add(btnSend);
+
+        inputPanel.setBorder(
+                BorderFactory.createEmptyBorder(6, 8, 8, 8)
+        );
+
         inputPanel.add(txtMsg, BorderLayout.CENTER);
-        inputPanel.add(btnSend, BorderLayout.EAST);
+
+        inputPanel.add(buttons, BorderLayout.EAST);
+
         add(inputPanel, BorderLayout.SOUTH);
 
-        Runnable sendAction = () -> {
-            String msg = txtMsg.getText().trim();
-            if (msg.isEmpty()) return;
-            String now = LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm"));
-            SocketService.MOCK_MESSAGES
-                    .computeIfAbsent(ticket[0], k -> new ArrayList<>())
-                    .add(new String[]{currentUser, msg, now});
-            txtMsg.setText("");
-            refreshMessages();
-        };
+        btnSend.addActionListener(e -> sendMessage());
 
-        btnSend.addActionListener(e -> sendAction.run());
-        txtMsg.addActionListener(e -> sendAction.run());
+        txtMsg.addActionListener(e -> sendMessage());
+
+        btnRefresh.addActionListener(e -> {
+
+            loadTicketDetail();
+
+            refreshMessages();
+        });
+
+        if (ticketId <= 0) {
+
+    infoArea.setText("Mã Ticket không hợp lệ!");
+
+    btnSend.setEnabled(false);
+    btnRefresh.setEnabled(false);
+    txtMsg.setEnabled(false);
+
+    return;
+}
+
+        loadTicketDetail();
 
         refreshMessages();
     }
 
-    private void refreshMessages() {
-        List<String[]> msgs = SocketService.MOCK_MESSAGES.getOrDefault(ticket[0], Collections.emptyList());
-        StringBuilder sb = new StringBuilder();
-        for (String[] m : msgs) {
-            sb.append("[").append(m[2]).append("] ").append(m[0]).append(": ").append(m[1]).append("\n\n");
+    // ==================== LOAD CHI TIET ====================
+
+    private void loadTicketDetail() {
+
+        try {
+
+            JsonObject ticket =
+                    SocketService.getTicketDetail(ticketId);
+
+            String status =
+                    SocketService.getText(ticket, "status");
+
+            String resolvedAt =
+                    SocketService.getText(ticket, "resolved_at");
+
+            String categoryId =
+                    SocketService.getText(ticket, "category_id");
+
+            String categoryName = "Danh mục #" + categoryId;
+
+            JsonArray categories =
+                    SocketService.getCategories();
+
+            for (JsonElement element : categories) {
+
+                JsonObject category = element.getAsJsonObject();
+
+                if (SocketService.getText(
+                        category, "category_id"
+                ).equals(categoryId)) {
+
+                    categoryName = SocketService.getText(
+                            category, "category_name"
+                    );
+
+                    break;
+                }
+            }
+
+            infoArea.setText(
+
+                    "Mã Ticket: " + ticketId
+
+                    + "\nDanh mục: " + categoryName
+
+                    + "\nTiêu đề: "
+                    + SocketService.getText(ticket, "title")
+
+                    + "\nMô tả: "
+                    + SocketService.getText(ticket, "description")
+
+                    + "\nMức độ ưu tiên: "
+                    + SocketService.getText(ticket, "priority")
+
+                    + "\nTrạng thái: " + status
+
+                    + "\nNgày tạo: "
+                    + SocketService.getText(ticket, "created_at")
+
+                    + "\nThời gian giải quyết: "
+                    + (resolvedAt.isEmpty()
+                        ? "Chưa giải quyết"
+                        : resolvedAt)
+            );
+
+            boolean closed = "CLOSED".equalsIgnoreCase(status);
+
+            btnSend.setEnabled(!closed);
+
+            txtMsg.setEnabled(!closed);
+
+            infoArea.setCaretPosition(0);
+
+        } catch (Exception e) {
+
+            btnSend.setEnabled(false);
+            txtMsg.setEnabled(false);
+
+            showError(e);
         }
-        chatArea.setText(sb.toString());
+    }
+
+    // ==================== GUI TIN NHAN ====================
+
+    private void sendMessage() {
+
+        String message = txtMsg.getText().trim();
+
+        if (message.isEmpty()) {
+            return;
+        }
+
+        try {
+
+            SocketService.sendMessage(ticketId, message);
+
+            txtMsg.setText("");
+
+            refreshMessages();
+
+        } catch (Exception e) {
+
+            showError(e);
+        }
+    }
+
+    // ==================== LOAD TIN NHAN ====================
+
+    private void refreshMessages() {
+
+        try {
+
+            JsonArray messages =
+                    SocketService.getMessages(ticketId);
+
+            StringBuilder sb = new StringBuilder();
+
+            for (JsonElement element : messages) {
+
+                JsonObject message =
+                        element.getAsJsonObject();
+
+                String senderId =
+                        SocketService.getText(
+                                message, "sender_id"
+                        );
+
+                String content =
+                        SocketService.getText(
+                                message, "message_content"
+                        );
+
+                String time =
+                        SocketService.getText(
+                                message, "sent_at"
+                        );
+
+                sb.append("[")
+                        .append(time)
+                        .append("] Người dùng #")
+                        .append(senderId)
+                        .append(":\n")
+                        .append(content)
+                        .append("\n\n");
+            }
+
+            chatArea.setText(sb.toString());
+
+            chatArea.setCaretPosition(
+                    chatArea.getDocument().getLength()
+            );
+
+        } catch (Exception e) {
+
+            showError(e);
+        }
+    }
+
+    // ==================== THONG BAO LOI ====================
+
+    private void showError(Exception e) {
+
+        JOptionPane.showMessageDialog(
+                this,
+                "Lỗi: " + e.getMessage(),
+                "Thông báo",
+                JOptionPane.ERROR_MESSAGE
+        );
     }
 }

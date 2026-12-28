@@ -24,7 +24,7 @@ public class LoginRegisterFrame extends JFrame {
         JTextField txtUser = new JTextField(18);
         JPasswordField txtPass = new JPasswordField(18);
         JButton btnLogin = new JButton("Đăng nhập");
-        JLabel lblHint = new JLabel("Test: khach / nhanvien / admin (pass: 123)", SwingConstants.CENTER);
+        JLabel lblHint = new JLabel( "Test: customer01 / staff01 / admin01 (pass: 123)",SwingConstants.CENTER);
         lblHint.setForeground(Color.GRAY);
 
         g.gridx = 0; g.gridy = 0; p.add(new JLabel("Tài khoản:"), g);
@@ -87,7 +87,7 @@ public class LoginRegisterFrame extends JFrame {
                 JOptionPane.showMessageDialog(this, "Đăng ký thành công! Bạn có thể đăng nhập ngay.");
                 txtName.setText(""); txtUser.setText(""); txtPass.setText("");
             } else {
-                JOptionPane.showMessageDialog(this, "Tài khoản đã tồn tại!", "Lỗi", JOptionPane.WARNING_MESSAGE);
+                JOptionPane.showMessageDialog(this, "Đăng ký thất bại!", "Lỗi", JOptionPane.WARNING_MESSAGE);
             }
         });
 
