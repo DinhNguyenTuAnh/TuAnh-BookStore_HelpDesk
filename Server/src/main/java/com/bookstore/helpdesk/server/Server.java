@@ -8,7 +8,7 @@ public class Server {
 
     private static final int PORT = 5000;
 
-    public void start() {
+    public void start() { 
 
         try (ServerSocket serverSocket = new ServerSocket(PORT)) {
 
